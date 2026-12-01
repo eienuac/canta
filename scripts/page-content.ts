@@ -325,8 +325,9 @@ export const PAGES: PageSeed[] = [
       { h2: 'İşlenen kişisel veriler' },
       {
         ul: [
-          'Kimlik: ad, soyad',
-          'İletişim: e-posta adresi, telefon numarası, teslimat adresi',
+          'Kimlik: ad, soyad; fatura için paylaşılması halinde T.C. kimlik numarası',
+          'İletişim: e-posta adresi, telefon numarası, teslimat ve fatura adresi',
+          'Kurumsal fatura talebinde: firma ünvanı, vergi dairesi ve vergi numarası',
           'Müşteri işlem: sipariş, sepet, favori, iade talebi ve ürün yorumu bilgileri',
           'İşlem güvenliği: IP adresi, oturum ve işlem kayıtları',
           'Finans: ödeme durumu ve tutarı (kart bilgileri iyzico tarafından işlenir, tarafımızca saklanmaz)',

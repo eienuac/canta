@@ -12,6 +12,7 @@ import {
 } from '@/services/inventory/sync'
 import { calculateShipping } from '@/services/shipping'
 import { getPaymentProvider } from '@/services/payment'
+import { billingInfoSchema } from '@/services/invoice'
 import { absoluteUrl } from '@/lib/utils'
 
 export const checkoutAddressSchema = z.object({
@@ -32,10 +33,16 @@ export const checkoutSchema = z.object({
   userId: z.string().uuid().optional().nullable(),
   shippingMethod: z.literal('standard').default('standard'),
   address: checkoutAddressSchema,
+  billing: billingInfoSchema.default({ invoiceType: 'individual', identityNumber: undefined }),
   couponCode: z.string().optional().nullable(),
   idempotencyKey: z.string().min(8),
   clientIp: z.string().default('127.0.0.1'),
 })
+
+/** iyzico needs the buyer's TCKN; only an individual's own TCKN qualifies (not a company VKN). */
+function buyerIdentityNumber(billing: z.infer<typeof billingInfoSchema>) {
+  return billing.invoiceType === 'individual' ? billing.identityNumber : undefined
+}
 
 function generateOrderNumber() {
   const date = new Date()
@@ -101,6 +108,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
           surname: data.address.lastName,
           email: data.address.email,
           phone: data.address.phone,
+          identityNumber: buyerIdentityNumber(data.billing),
           ip: data.clientIp,
           city: data.address.city,
           country: 'Turkey',
@@ -215,7 +223,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
         coupon_code: couponCode,
         shipping_method: shipping.method,
         shipping_address: data.address,
-        billing_address: data.address,
+        billing_address: { ...data.address, ...data.billing },
         cart_id: data.cartId,
         notes: `cart_id:${data.cartId}`,
         idempotency_key: data.idempotencyKey,
@@ -263,6 +271,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
         surname: data.address.lastName,
         email: data.address.email,
         phone: data.address.phone,
+        identityNumber: buyerIdentityNumber(data.billing),
         ip: data.clientIp,
         city: data.address.city,
         country: 'Turkey',

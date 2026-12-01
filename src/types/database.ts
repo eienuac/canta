@@ -126,6 +126,10 @@ export type Database = {
         shipping_address: Json
         billing_address: Json | null
         tracking_number: string | null
+        invoice_status: 'not_issued' | 'issued' | 'cancelled'
+        invoice_number: string | null
+        invoice_date: string | null
+        invoice_issued_at: string | null
         notes: string | null
         idempotency_key: string | null
         created_at: string

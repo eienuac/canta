@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
 import { calculateShipping, FREE_SHIPPING_THRESHOLD } from '@/services/shipping'
+import { isValidTckn } from '@/services/invoice/tckn'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 
@@ -43,6 +44,13 @@ export default function CheckoutPage() {
     addressLine: '',
     postalCode: '',
   })
+  const [billing, setBilling] = useState({
+    invoiceType: 'individual' as 'individual' | 'corporate',
+    identityNumber: '',
+    companyName: '',
+    taxOffice: '',
+    taxNumber: '',
+  })
 
   useEffect(() => {
     if (user?.email && !form.email) {
@@ -69,6 +77,14 @@ export default function CheckoutPage() {
       if (form.phone.replace(/\D/g, '').length < 10) return 'Geçerli telefon girin'
       if (form.city.trim().length < 2) return 'Şehir gerekli'
       if (form.addressLine.trim().length < 5) return 'Adres gerekli'
+      if (billing.invoiceType === 'individual') {
+        const tckn = billing.identityNumber.trim()
+        if (tckn && !isValidTckn(tckn)) return 'Geçersiz T.C. kimlik no'
+      } else {
+        if (billing.companyName.trim().length < 2) return 'Firma ünvanı gerekli'
+        if (billing.taxOffice.trim().length < 2) return 'Vergi dairesi gerekli'
+        if (!/^\d{10,11}$/.test(billing.taxNumber.trim())) return 'Vergi no 10 (veya 11) haneli olmalı'
+      }
     }
     return null
   }
@@ -127,6 +143,7 @@ export default function CheckoutPage() {
           guestToken: user ? undefined : guestToken || undefined,
           shippingMethod: selectedShipping.method,
           address: form,
+          billing,
           couponCode: couponCode || undefined,
           acceptedTerms,
           idempotencyKey: nanoid(),
@@ -223,6 +240,63 @@ export default function CheckoutPage() {
               <div className="sm:col-span-2">
                 <Field label="Adres" value={form.addressLine} onChange={(v) => setForm({ ...form, addressLine: v })} />
               </div>
+              <fieldset className="space-y-4 border-t border-border pt-5 sm:col-span-2">
+                <legend className="text-sm text-espresso">Fatura bilgileri</legend>
+                <div className="flex gap-6 text-sm">
+                  {(
+                    [
+                      ['individual', 'Bireysel'],
+                      ['corporate', 'Kurumsal'],
+                    ] as const
+                  ).map(([value, text]) => (
+                    <label key={value} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="invoiceType"
+                        checked={billing.invoiceType === value}
+                        onChange={() => setBilling({ ...billing, invoiceType: value })}
+                      />
+                      {text}
+                    </label>
+                  ))}
+                </div>
+                {billing.invoiceType === 'individual' ? (
+                  <div className="sm:max-w-xs">
+                    <Field
+                      label="T.C. kimlik no (isteğe bağlı)"
+                      value={billing.identityNumber}
+                      inputMode="numeric"
+                      maxLength={11}
+                      onChange={(v) => setBilling({ ...billing, identityNumber: v.replace(/\D/g, '') })}
+                    />
+                    <p className="mt-1 text-xs text-muted">
+                      Fatura bu adres ve ad-soyad ile kesilir. Kimlik no yalnızca fatura için kullanılır.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Firma ünvanı"
+                        value={billing.companyName}
+                        onChange={(v) => setBilling({ ...billing, companyName: v })}
+                      />
+                    </div>
+                    <Field
+                      label="Vergi dairesi"
+                      value={billing.taxOffice}
+                      onChange={(v) => setBilling({ ...billing, taxOffice: v })}
+                    />
+                    <Field
+                      label="Vergi no"
+                      value={billing.taxNumber}
+                      inputMode="numeric"
+                      maxLength={11}
+                      onChange={(v) => setBilling({ ...billing, taxNumber: v.replace(/\D/g, '') })}
+                    />
+                  </div>
+                )}
+              </fieldset>
             </div>
           )}
 
@@ -347,15 +421,24 @@ function Field({
   label,
   value,
   onChange,
+  inputMode,
+  maxLength,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
+  inputMode?: 'numeric'
+  maxLength?: number
 }) {
   return (
     <div>
       <Label>{label}</Label>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        value={value}
+        inputMode={inputMode}
+        maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   )
 }

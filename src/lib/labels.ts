@@ -17,3 +17,9 @@ export const RETURN_STATUS_LABELS: Record<string, string> = {
   received: 'Ürün ulaştı',
   refunded: 'Ücret iade edildi',
 }
+
+export const INVOICE_STATUS_LABELS: Record<string, string> = {
+  not_issued: 'Kesilmedi',
+  issued: 'Kesildi',
+  cancelled: 'İptal edildi',
+}

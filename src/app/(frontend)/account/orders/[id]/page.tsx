@@ -19,6 +19,9 @@ export default function OrderDetailPage() {
       payment_status: string
       total: number
       tracking_number?: string | null
+      invoice_status?: string
+      invoice_number?: string | null
+      invoice_date?: string | null
       created_at: string
     }
     items: Array<{
@@ -107,6 +110,16 @@ export default function OrderDetailPage() {
       </p>
       {data.order.tracking_number && (
         <p className="mt-1 text-sm">Takip no: {data.order.tracking_number}</p>
+      )}
+      {data.order.invoice_status === 'issued' && data.order.invoice_number && (
+        <p className="mt-1 text-sm">
+          Fatura no: {data.order.invoice_number}
+          {data.order.invoice_date &&
+            ` · ${new Date(data.order.invoice_date).toLocaleDateString('tr-TR')}`}
+          <span className="block text-xs text-muted">
+            e-Arşiv faturanız e-posta adresinize gönderilmiştir.
+          </span>
+        </p>
       )}
 
       <ul className="mt-8 divide-y divide-border border-y border-border">
