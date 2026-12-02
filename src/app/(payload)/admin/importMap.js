@@ -25,6 +25,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 import { AdminAppLink as AdminAppLink_operasyon } from '@/components/admin/AdminAppLink'
 import { SiteLinkAction as SiteLinkAction_site } from '@/components/admin/AdminAppLink'
 import { PublishAndRedirect as PublishAndRedirect_products } from '@/components/admin/PublishAndRedirect'
+import { BulkImagesButton as BulkImagesButton_products } from '@/components/admin/BulkImagesButton'
 import { S3ClientUploadHandler as S3ClientUploadHandler_storage } from '@payloadcms/storage-s3/client'
 
 /** @type import('payload').ImportMap */
@@ -56,5 +57,6 @@ export const importMap = {
   "@/components/admin/AdminAppLink#AdminAppLink": AdminAppLink_operasyon,
   "@/components/admin/AdminAppLink#SiteLinkAction": SiteLinkAction_site,
   "@/components/admin/PublishAndRedirect#PublishAndRedirect": PublishAndRedirect_products,
+  "@/components/admin/BulkImagesButton#BulkImagesButton": BulkImagesButton_products,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_storage
 }

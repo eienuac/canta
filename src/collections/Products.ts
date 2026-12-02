@@ -122,6 +122,29 @@ export const Products: CollectionConfig = {
               ],
             },
             {
+              name: 'colors',
+              type: 'array',
+              label: 'Renkler',
+              labels: { singular: 'Renk', plural: 'Renkler' },
+              admin: {
+                initCollapsed: false,
+              },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'name', type: 'text', label: 'Renk adı', required: true },
+                    {
+                      name: 'hex',
+                      type: 'text',
+                      label: 'Renk kodu',
+                      admin: { description: 'Örn. #2c5c4f (isteğe bağlı)' },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
               type: 'row',
               fields: [
                 {
@@ -159,6 +182,16 @@ export const Products: CollectionConfig = {
                   label: 'Koleksiyon',
                 },
               ],
+            },
+            {
+              // UI-only (no DB column): pick many photos at once, each becomes an `images` row.
+              name: 'bulkImages',
+              type: 'ui',
+              admin: {
+                components: {
+                  Field: '@/components/admin/BulkImagesButton#BulkImagesButton',
+                },
+              },
             },
             {
               name: 'images',
@@ -233,26 +266,6 @@ export const Products: CollectionConfig = {
               fields: [
                 { name: 'leatherType', type: 'text', label: 'Deri türü' },
                 { name: 'material', type: 'text', label: 'Malzeme' },
-              ],
-            },
-            {
-              name: 'colors',
-              type: 'array',
-              label: 'Renkler',
-              labels: { singular: 'Renk', plural: 'Renkler' },
-              fields: [
-                {
-                  type: 'row',
-                  fields: [
-                    { name: 'name', type: 'text', label: 'Renk adı', required: true },
-                    {
-                      name: 'hex',
-                      type: 'text',
-                      label: 'Renk kodu',
-                      admin: { description: 'Örn. #2c5c4f (isteğe bağlı)' },
-                    },
-                  ],
-                },
               ],
             },
             {
