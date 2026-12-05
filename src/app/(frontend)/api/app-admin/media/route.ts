@@ -6,7 +6,7 @@ import { uploadProductImage } from '@/services/products/admin-edit'
 /** Storefront admin editor: upload one photo into the Media library. */
 export async function POST(request: Request) {
   const admin = await requireAppAdmin()
-  if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!admin) return NextResponse.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 })
 
   const form = await request.formData().catch(() => null)
   const file = form?.get('file')

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { getPayloadClient } from '@/lib/payload'
 import { PublicError } from '@/lib/errors'
 import type { Media, Product } from '@/payload-types'
+import { buildPalette } from '@/lib/colors'
 
 /**
  * Quick product edits from the storefront ("+" on the product page, app admins only):
@@ -78,8 +79,22 @@ async function findProduct(id: string) {
 }
 
 export async function getProductEditorState(id: string) {
-  const { product } = await findProduct(id)
-  return product ? toEditorState(product) : null
+  const { payload, product } = await findProduct(id)
+  if (!product) return null
+  const state = toEditorState(product)
+  // Colours to pick from: presets + every colour used on any product (incl. custom ones).
+  const all = await payload
+    .find({
+      collection: 'products',
+      depth: 0,
+      pagination: false,
+      locale: LOCALE,
+      overrideAccess: true,
+      select: { colors: true },
+    })
+    .catch(() => ({ docs: [] as Product[] }))
+  const used = (all.docs as Product[]).flatMap((p) => p.colors ?? [])
+  return { ...state, palette: buildPalette(used, state.colors) }
 }
 
 // The CMS stores the color code as free text (e.g. "#2c5c4f", "#fff"), so accept what it may hold.

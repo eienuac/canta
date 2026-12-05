@@ -13,7 +13,7 @@ type Context = { params: Promise<{ id: string }> }
 /** Storefront admin editor: current photos, colors, price, stock and flags of a product. */
 export async function GET(_request: Request, context: Context) {
   const admin = await requireAppAdmin()
-  if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!admin) return NextResponse.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 })
 
   const { id } = await context.params
   const state = await getProductEditorState(id)
@@ -24,7 +24,7 @@ export async function GET(_request: Request, context: Context) {
 /** Storefront admin editor: save the edit and publish it. */
 export async function PATCH(request: Request, context: Context) {
   const admin = await requireAppAdmin()
-  if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!admin) return NextResponse.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 })
 
   const parsed = productEditSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) {

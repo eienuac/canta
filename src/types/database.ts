@@ -69,6 +69,8 @@ export type Database = {
         product_id: string
         variant_id: string | null
         sku: string
+        /** Colour picked from the product's colour list (012); null when it has none. */
+        color: string | null
         quantity: number
         created_at: string
         updated_at: string

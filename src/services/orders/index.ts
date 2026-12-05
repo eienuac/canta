@@ -140,6 +140,16 @@ async function releaseReservations(
  * Server-side checkout: never trusts client prices.
  * Re-fetches product prices from CMS and stock from Supabase.
  */
+/** Cart lines grouped by SKU (several colours of one SKU are separate lines). */
+export function quantityBySku(items: Array<{ sku: string; quantity: number; name: string }>) {
+  const bySku = new Map<string, { quantity: number; name: string }>()
+  for (const item of items) {
+    const prev = bySku.get(item.sku)
+    bySku.set(item.sku, { quantity: (prev?.quantity ?? 0) + item.quantity, name: item.name })
+  }
+  return bySku
+}
+
 export async function createCheckoutSession(input: z.infer<typeof checkoutSchema>) {
   const data = checkoutSchema.parse(input)
   const supabase = getSupabaseAdmin()
@@ -253,16 +263,14 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
   let createdOrderId: string | null = null
   let itemsInserted = false
   try {
-    for (const item of cart.items) {
-      const ok = await reserveStock(
-        item.sku,
-        item.quantity,
-        `${data.idempotencyKey}:reserve:${item.sku}`
-      )
+    // One reservation per SKU for the summed quantity: colours of the same SKU are separate
+    // cart lines but share stock, and the idempotency key / commit_order_stock work per SKU.
+    for (const [sku, { quantity, name }] of quantityBySku(cart.items)) {
+      const ok = await reserveStock(sku, quantity, `${data.idempotencyKey}:reserve:${sku}`)
       if (!ok) {
-        throw new PublicError(`${item.name} için yeterli stok yok`)
+        throw new PublicError(`${name} için yeterli stok yok`)
       }
-      reserved.push({ sku: item.sku, quantity: item.quantity })
+      reserved.push({ sku, quantity })
     }
 
     let discountTotal = 0
