@@ -3,12 +3,13 @@
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Plus, Star, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Plus, Star, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { buildPalette, sameColorName } from '@/lib/colors'
 
 type EditorImage = { mediaId: number; url: string | null; isPrimary: boolean }
 type EditorColor = { name: string; hex: string }
@@ -18,6 +19,8 @@ type Flags = { isActive: boolean; isFeatured: boolean; isNew: boolean; isBestSel
 type EditorState = {
   images: EditorImage[]
   colors: EditorColor[]
+  /** Colours to pick from (presets + colours used on any product). */
+  palette: EditorColor[]
   price: string
   compareAtPrice: string
   stock: string
@@ -27,6 +30,7 @@ type EditorState = {
 type ApiState = {
   images: EditorImage[]
   colors: EditorColor[]
+  palette?: EditorColor[]
   price: number
   compareAtPrice: number | null
   stock: number
@@ -42,9 +46,15 @@ const FLAG_OPTIONS: Array<{ key: keyof Flags; label: string; hint?: string }> = 
 ]
 
 function fromApi(data: ApiState): EditorState {
+  const palette = buildPalette(data.palette ?? [], data.colors)
   return {
     images: data.images,
-    colors: data.colors,
+    // A colour saved without a code takes the palette's (e.g. "Siyah" → #1f1f1f).
+    colors: data.colors.map((c) => ({
+      name: c.name,
+      hex: c.hex || palette.find((p) => sameColorName(p.name, c.name))?.hex || '',
+    })),
+    palette,
     flags: data.flags,
     price: String(data.price ?? ''),
     compareAtPrice: data.compareAtPrice == null ? '' : String(data.compareAtPrice),
@@ -244,6 +254,19 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
     updateImages((images) => images.filter((_, i) => i !== index))
   }
 
+  /** Ticks a palette colour on or off for this product. */
+  function toggleColor(color: EditorColor) {
+    setState((s) => {
+      if (!s) return s
+      const on = s.colors.some((c) => sameColorName(c.name, color.name))
+      return {
+        ...s,
+        colors: on ? s.colors.filter((c) => !sameColorName(c.name, color.name)) : [...s.colors, color],
+      }
+    })
+  }
+
+  /** Adds a new colour (name + picked code) to the palette and ticks it. */
   function addColor() {
     const name = newColorName.trim()
     if (!name) {
@@ -252,20 +275,20 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
     }
     setState((s) => {
       if (!s) return s
-      if (s.colors.some((c) => c.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) {
-        return s
+      const color = { name, hex: newColorHex }
+      const inPalette = s.palette.some((c) => sameColorName(c.name, name))
+      const picked = s.colors.some((c) => sameColorName(c.name, name))
+      return {
+        ...s,
+        palette: inPalette
+          ? s.palette.map((c) => (sameColorName(c.name, name) ? { ...c, hex: newColorHex } : c))
+          : [...s.palette, color],
+        colors: picked
+          ? s.colors.map((c) => (sameColorName(c.name, name) ? { ...c, hex: newColorHex } : c))
+          : [...s.colors, color],
       }
-      return { ...s, colors: [...s.colors, { name, hex: newColorHex }] }
     })
     setNewColorName('')
-  }
-
-  function setColorHex(index: number, hex: string) {
-    setState((s) => (s ? { ...s, colors: s.colors.map((c, i) => (i === index ? { ...c, hex } : c)) } : s))
-  }
-
-  function removeColor(index: number) {
-    setState((s) => (s ? { ...s, colors: s.colors.filter((_, i) => i !== index) } : s))
   }
 
   function setField(field: 'price' | 'compareAtPrice' | 'stock', value: string) {
@@ -557,45 +580,38 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
 
               <section>
                 <Label>Renkler</Label>
-                {state.colors.length === 0 ? (
-                  <p className="mb-3 text-xs text-muted">Henüz renk eklenmemiş.</p>
-                ) : (
-                  <ul className="mb-3 flex flex-wrap gap-2">
-                    {state.colors.map((c, i) => (
-                      <li
-                        key={`${c.name}-${i}`}
-                        className="flex items-center gap-2 border border-border py-1 pl-2 pr-1 text-sm text-espresso"
-                      >
-                        {/* The swatch opens the colour picker; a colour without a code shows "+". */}
-                        <label
-                          className={`relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border ${
-                            c.hex ? 'border-black/15' : 'border-dashed border-muted text-[10px] leading-none text-muted'
-                          }`}
-                          style={c.hex ? { backgroundColor: c.hex } : undefined}
-                          title={c.hex ? 'Rengi değiştir' : 'Renk seç'}
-                        >
-                          {!c.hex && '+'}
-                          <input
-                            type="color"
-                            value={/^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : '#6b4a35'}
-                            onChange={(e) => setColorHex(i, e.target.value)}
-                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                            aria-label={`${c.name} için renk seç`}
-                          />
-                        </label>
-                        {c.name}
+                <p className="mb-3 text-xs text-muted">
+                  Ürünün renklerini işaretleyin ({state.colors.length} seçili). Müşteri ürün sayfasında
+                  bu renklerden seçer.
+                </p>
+                <ul className="mb-4 flex flex-wrap gap-2">
+                  {state.palette.map((c) => {
+                    const on = state.colors.some((x) => sameColorName(x.name, c.name))
+                    return (
+                      <li key={c.name}>
                         <button
                           type="button"
-                          onClick={() => removeColor(i)}
-                          className="p-1 text-muted hover:text-danger"
-                          aria-label={`${c.name} rengini kaldır`}
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => toggleColor(c)}
+                          className={`flex items-center gap-2 border py-1.5 pl-2 pr-3 text-sm transition ${
+                            on ? 'border-espresso bg-espresso text-ivory' : 'border-border text-espresso hover:border-espresso'
+                          }`}
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <span
+                            className="flex h-4 w-4 items-center justify-center rounded-full border border-black/15"
+                            style={{ backgroundColor: c.hex || 'transparent' }}
+                            aria-hidden
+                          >
+                            {on && <Check className="h-3 w-3 text-white mix-blend-difference" strokeWidth={3} />}
+                          </span>
+                          {c.name}
                         </button>
                       </li>
-                    ))}
-                  </ul>
-                )}
+                    )
+                  })}
+                </ul>
+                <p className="mb-2 text-xs text-muted">Listede olmayan bir renk mi? Paletten seçip ekleyin:</p>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -613,7 +629,7 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
                         addColor()
                       }
                     }}
-                    placeholder="Renk adı (örn. Taba)"
+                    placeholder="Renk adı (örn. Petrol yeşili)"
                     maxLength={60}
                   />
                   <Button type="button" variant="secondary" onClick={addColor}>
