@@ -10,7 +10,7 @@ import { releaseStock, reserveStock } from '@/services/inventory/sync'
 import { calculateShipping } from '@/services/shipping'
 import { getPaymentProvider } from '@/services/payment'
 import { absoluteUrl } from '@/lib/utils'
-import { isValidName, isValidPhone } from '@/lib/validation'
+import { isValidName, isValidPhone, isValidTaxNumber, isValidTckn } from '@/lib/validation'
 
 export const checkoutAddressSchema = z.object({
   firstName: z.string().trim().refine(isValidName, 'Ad yalnızca harf içermeli'),
@@ -24,12 +24,90 @@ export const checkoutAddressSchema = z.object({
   postalCode: z.string().optional(),
 })
 
+/**
+ * Invoice details asked at checkout. Individual: optional TC kimlik no (empty = the standard
+ * 11111111111 on the invoice). Corporate: company title, tax number and tax office.
+ * The invoice address is the delivery address unless `sameAsShipping` is false.
+ */
+export const checkoutBillingSchema = z
+  .object({
+    type: z.enum(['individual', 'corporate']).default('individual'),
+    identityNumber: z.string().trim().max(11).default(''),
+    companyName: z.string().trim().max(200).default(''),
+    taxNumber: z.string().trim().max(11).default(''),
+    taxOffice: z.string().trim().max(100).default(''),
+    sameAsShipping: z.boolean().default(true),
+    city: z.string().trim().max(100).default(''),
+    district: z.string().trim().max(100).default(''),
+    addressLine: z.string().trim().max(500).default(''),
+  })
+  .superRefine((b, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: 'custom', message })
+    if (b.type === 'individual') {
+      if (b.identityNumber && !isValidTckn(b.identityNumber)) issue('Geçerli bir TC kimlik no girin')
+    } else {
+      if (b.companyName.length < 2) issue('Firma unvanı gerekli')
+      if (!isValidTaxNumber(b.taxNumber)) issue('Geçerli bir vergi no girin (10 hane)')
+      if (b.taxOffice.length < 2) issue('Vergi dairesi gerekli')
+    }
+    if (!b.sameAsShipping) {
+      if (b.city.length < 2) issue('Fatura adresi için şehir gerekli')
+      if (b.addressLine.length < 5) issue('Fatura adresi gerekli')
+    }
+  })
+
+export type CheckoutBilling = z.infer<typeof checkoutBillingSchema>
+type CheckoutAddress = z.infer<typeof checkoutAddressSchema>
+
+/** What is stored in orders.billing_address: everything needed to write the invoice. */
+function toBillingRecord(address: CheckoutAddress, billing: CheckoutBilling) {
+  const corporate = billing.type === 'corporate'
+  const own = !billing.sameAsShipping
+  return {
+    type: billing.type,
+    fullName: `${address.firstName} ${address.lastName}`.trim(),
+    identityNumber: corporate ? null : billing.identityNumber || null,
+    companyName: corporate ? billing.companyName : null,
+    taxNumber: corporate ? billing.taxNumber : null,
+    taxOffice: corporate ? billing.taxOffice : null,
+    sameAsShipping: billing.sameAsShipping,
+    city: own ? billing.city : address.city,
+    district: (own ? billing.district : address.district) || null,
+    addressLine: own ? billing.addressLine : address.addressLine,
+    email: address.email,
+    phone: address.phone,
+  }
+}
+
+/** Billing part of the payment request, from the stored invoice details. */
+function paymentBilling(record: ReturnType<typeof toBillingRecord>) {
+  return {
+    identityNumber: record.identityNumber || undefined,
+    billing: {
+      contactName: record.companyName || record.fullName,
+      city: record.city,
+      address: [record.addressLine, record.district].filter(Boolean).join(', '),
+    },
+  }
+}
+
 export const checkoutSchema = z.object({
   cartId: z.string().uuid(),
   guestToken: z.string().min(8).optional().nullable(),
   userId: z.string().uuid().optional().nullable(),
   shippingMethod: z.literal('standard').default('standard'),
   address: checkoutAddressSchema,
+  billing: checkoutBillingSchema.default({
+    type: 'individual',
+    identityNumber: '',
+    companyName: '',
+    taxNumber: '',
+    taxOffice: '',
+    sameAsShipping: true,
+    city: '',
+    district: '',
+    addressLine: '',
+  }),
   couponCode: z.string().optional().nullable(),
   idempotencyKey: z.string().min(8),
   clientIp: z.string().default('127.0.0.1'),
@@ -65,6 +143,8 @@ async function releaseReservations(
 export async function createCheckoutSession(input: z.infer<typeof checkoutSchema>) {
   const data = checkoutSchema.parse(input)
   const supabase = getSupabaseAdmin()
+  const billingRecord = toBillingRecord(data.address, data.billing)
+  const { identityNumber, billing: paymentBillingAddress } = paymentBilling(billingRecord)
 
   // Ownership first — also protects the idempotent-replay branch below.
   await assertCartAccess(data.cartId, data.userId, data.guestToken)
@@ -99,6 +179,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
           surname: data.address.lastName,
           email: data.address.email,
           phone: data.address.phone,
+          identityNumber,
           ip: data.clientIp,
           city: data.address.city,
           country: 'Turkey',
@@ -122,6 +203,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
               ]
             : []),
         ],
+        billing: paymentBillingAddress,
         callbackUrl: absoluteUrl('/api/payments/callback'),
       })
       // Every initialize is its own attempt with its own token. Earlier tokens are kept
@@ -224,7 +306,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
         coupon_code: couponCode,
         shipping_method: shipping.method,
         shipping_address: data.address,
-        billing_address: data.address,
+        billing_address: billingRecord,
         cart_id: data.cartId,
         notes: `cart_id:${data.cartId}`,
         idempotency_key: data.idempotencyKey,
@@ -272,6 +354,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
         surname: data.address.lastName,
         email: data.address.email,
         phone: data.address.phone,
+        identityNumber,
         ip: data.clientIp,
         city: data.address.city,
         country: 'Turkey',
@@ -295,6 +378,7 @@ export async function createCheckoutSession(input: z.infer<typeof checkoutSchema
             ]
           : []),
       ],
+      billing: paymentBillingAddress,
       callbackUrl: absoluteUrl('/api/payments/callback'),
     })
 

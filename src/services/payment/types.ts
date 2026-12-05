@@ -15,6 +15,12 @@ export type CreatePaymentInput = {
     country: string
     address: string
   }
+  /** Invoice name/address when it differs from the buyer (company, other address). */
+  billing?: {
+    contactName: string
+    city: string
+    address: string
+  }
   basketItems: Array<{
     id: string
     name: string

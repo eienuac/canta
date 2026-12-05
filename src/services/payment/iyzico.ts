@@ -234,10 +234,10 @@ export class IyzicoPaymentProvider implements PaymentProvider {
         address: input.buyer.address,
       },
       billingAddress: {
-        contactName: `${input.buyer.name} ${input.buyer.surname}`,
-        city: input.buyer.city,
+        contactName: input.billing?.contactName || `${input.buyer.name} ${input.buyer.surname}`,
+        city: input.billing?.city || input.buyer.city,
         country: input.buyer.country || 'Turkey',
-        address: input.buyer.address,
+        address: input.billing?.address || input.buyer.address,
       },
       basketItems,
     }

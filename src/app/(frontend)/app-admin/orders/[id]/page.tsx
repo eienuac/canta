@@ -5,6 +5,80 @@ import { formatPrice } from '@/lib/utils'
 import { AdminOrderActions } from '@/components/admin/order-actions'
 import { ORDER_STATUS_LABELS } from '@/lib/labels'
 
+type Row = [label: string, value: unknown]
+
+function text(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function obj(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function InfoBox({ title, rows }: { title: string; rows: Row[] }) {
+  const shown = rows.filter(([, v]) => text(v))
+  return (
+    <section className="border border-border p-5 text-sm">
+      <h2 className="font-display text-xl text-espresso">{title}</h2>
+      {shown.length ? (
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          {shown.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted">{label}</dt>
+              <dd className="select-all break-words">{String(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-3 text-muted">Bilgi yok</p>
+      )}
+    </section>
+  )
+}
+
+/** Delivery and invoice boxes. Orders placed before the invoice form store a plain address. */
+function AddressBoxes({ shipping, billing }: { shipping: unknown; billing: unknown }) {
+  const s = obj(shipping)
+  const b = obj(billing)
+  const hasInvoice = b.type === 'individual' || b.type === 'corporate'
+  const corporate = b.type === 'corporate'
+  const invoiceRows: Row[] = hasInvoice
+    ? [
+        ['Tür', corporate ? 'Kurumsal' : 'Bireysel'],
+        ...(corporate
+          ? ([
+              ['Firma unvanı', b.companyName],
+              ['Vergi no', b.taxNumber],
+              ['Vergi dairesi', b.taxOffice],
+            ] as Row[])
+          : ([
+              ['Ad soyad', b.fullName],
+              ['TC kimlik no', text(b.identityNumber) ?? '11111111111 (verilmedi)'],
+            ] as Row[])),
+        ['Adres', [b.addressLine, b.district, b.city].filter(text).join(', ')],
+        ['E-posta', b.email],
+        ['Telefon', b.phone],
+      ]
+    : [['Not', 'Bu sipariş fatura formu eklenmeden önce verilmiş; teslimat bilgilerini kullanın.']]
+
+  return (
+    <div className="mt-8 grid gap-4 md:grid-cols-2">
+      <InfoBox
+        title="Teslimat"
+        rows={[
+          ['Ad soyad', [s.firstName, s.lastName].filter(text).join(' ')],
+          ['E-posta', s.email],
+          ['Telefon', s.phone],
+          ['Adres', [s.addressLine, s.neighborhood, s.district, s.city, s.postalCode].filter(text).join(', ')],
+        ]}
+      />
+      <InfoBox title="Fatura" rows={invoiceRows} />
+    </div>
+  )
+}
+
 export default async function AdminOrderDetailPage({
   params,
 }: {
@@ -39,6 +113,7 @@ export default async function AdminOrderDetailPage({
           </li>
         ))}
       </ul>
+      <AddressBoxes shipping={order.shipping_address} billing={order.billing_address} />
       <AdminOrderActions
         orderId={order.id}
         status={order.status}

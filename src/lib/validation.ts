@@ -68,3 +68,23 @@ export function passwordProblem(password: string, email?: string): string | null
   }
   return null
 }
+
+/** Keeps only digits, up to `max` of them (used while typing ID / tax numbers). */
+export function sanitizeDigits(value: string, max: number): string {
+  return value.replace(/\D/g, '').slice(0, max)
+}
+
+/** Turkish national ID (TC kimlik no): 11 digits, no leading 0, with its two check digits. */
+export function isValidTckn(value: string): boolean {
+  if (!/^[1-9]\d{10}$/.test(value)) return false
+  const d = value.split('').map(Number)
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8]
+  const even = d[1] + d[3] + d[5] + d[7]
+  if ((((odd * 7 - even) % 10) + 10) % 10 !== d[9]) return false
+  return d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10]
+}
+
+/** Tax number on a corporate invoice: 10-digit VKN, or an 11-digit TCKN for sole proprietors. */
+export function isValidTaxNumber(value: string): boolean {
+  return /^\d{10}$/.test(value) || isValidTckn(value)
+}

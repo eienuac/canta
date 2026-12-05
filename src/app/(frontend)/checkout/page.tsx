@@ -11,7 +11,15 @@ import { formatPrice } from '@/lib/utils'
 import { calculateShipping, FREE_SHIPPING_THRESHOLD } from '@/services/shipping'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
-import { isValidName, isValidPhone, sanitizeName, sanitizePhone } from '@/lib/validation'
+import {
+  isValidName,
+  isValidPhone,
+  isValidTaxNumber,
+  isValidTckn,
+  sanitizeDigits,
+  sanitizeName,
+  sanitizePhone,
+} from '@/lib/validation'
 
 const STEPS = ['Teslimat', 'Adres', 'Kargo', 'Ödeme', 'Özet'] as const
 const GUEST_KEY = 'sc_guest_token'
@@ -44,6 +52,17 @@ export default function CheckoutPage() {
     addressLine: '',
     postalCode: '',
   })
+  const [billing, setBilling] = useState({
+    type: 'individual' as 'individual' | 'corporate',
+    identityNumber: '',
+    companyName: '',
+    taxNumber: '',
+    taxOffice: '',
+    sameAsShipping: true,
+    city: '',
+    district: '',
+    addressLine: '',
+  })
 
   // Prefill the e-mail once the session is known (auth loads after the first render).
   const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
@@ -71,6 +90,21 @@ export default function CheckoutPage() {
       if (!isValidPhone(form.phone)) return 'Geçerli bir telefon numarası girin (örn. 0555 111 22 33)'
       if (form.city.trim().length < 2) return 'Şehir gerekli'
       if (form.addressLine.trim().length < 5) return 'Adres gerekli'
+    }
+    if (current === 1) {
+      if (billing.type === 'individual') {
+        if (billing.identityNumber && !isValidTckn(billing.identityNumber)) {
+          return 'Geçerli bir TC kimlik no girin (veya boş bırakın)'
+        }
+      } else {
+        if (billing.companyName.trim().length < 2) return 'Firma unvanı gerekli'
+        if (!isValidTaxNumber(billing.taxNumber)) return 'Geçerli bir vergi no girin (10 hane)'
+        if (billing.taxOffice.trim().length < 2) return 'Vergi dairesi gerekli'
+      }
+      if (!billing.sameAsShipping) {
+        if (billing.city.trim().length < 2) return 'Fatura adresi için şehir gerekli'
+        if (billing.addressLine.trim().length < 5) return 'Fatura adresi gerekli'
+      }
     }
     return null
   }
@@ -129,6 +163,7 @@ export default function CheckoutPage() {
           guestToken: user ? undefined : guestToken || undefined,
           shippingMethod: selectedShipping.method,
           address: form,
+          billing,
           couponCode: couponCode || undefined,
           acceptedTerms,
           idempotencyKey: nanoid(),
@@ -226,6 +261,93 @@ export default function CheckoutPage() {
                 <Field label="Adres" value={form.addressLine} onChange={(v) => setForm({ ...form, addressLine: v })} />
               </div>
             </div>
+          )}
+
+          {step === 1 && (
+            <fieldset className="space-y-4 border border-border p-5">
+              <legend className="px-2 font-display text-xl text-espresso">Fatura bilgileri</legend>
+              <div className="flex gap-6 text-sm text-espresso">
+                {(
+                  [
+                    ['individual', 'Bireysel'],
+                    ['corporate', 'Kurumsal'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="billing-type"
+                      checked={billing.type === value}
+                      onChange={() => setBilling({ ...billing, type: value })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              {billing.type === 'individual' ? (
+                <div>
+                  <Field
+                    label="TC kimlik no (isteğe bağlı)"
+                    inputMode="numeric"
+                    value={billing.identityNumber}
+                    onChange={(v) => setBilling({ ...billing, identityNumber: sanitizeDigits(v, 11) })}
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    Boş bırakırsanız fatura TC kimlik no olmadan düzenlenir.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <Field
+                      label="Firma unvanı"
+                      value={billing.companyName}
+                      onChange={(v) => setBilling({ ...billing, companyName: v })}
+                    />
+                  </div>
+                  <Field
+                    label="Vergi no"
+                    inputMode="numeric"
+                    value={billing.taxNumber}
+                    onChange={(v) => setBilling({ ...billing, taxNumber: sanitizeDigits(v, 11) })}
+                  />
+                  <Field
+                    label="Vergi dairesi"
+                    value={billing.taxOffice}
+                    onChange={(v) => setBilling({ ...billing, taxOffice: v })}
+                  />
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 text-sm text-espresso">
+                <input
+                  type="checkbox"
+                  checked={billing.sameAsShipping}
+                  onChange={(e) => setBilling({ ...billing, sameAsShipping: e.target.checked })}
+                />
+                Fatura adresim teslimat adresiyle aynı
+              </label>
+
+              {!billing.sameAsShipping && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Şehir" value={billing.city} onChange={(v) => setBilling({ ...billing, city: v })} />
+                  <Field label="İlçe" value={billing.district} onChange={(v) => setBilling({ ...billing, district: v })} />
+                  <div className="sm:col-span-2">
+                    <Field
+                      label="Fatura adresi"
+                      value={billing.addressLine}
+                      onChange={(v) => setBilling({ ...billing, addressLine: v })}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs text-muted">
+                Bu bilgiler yalnızca faturanızı düzenlemek için kullanılır. Faturanız e-posta
+                adresinize gönderilir.
+              </p>
+            </fieldset>
           )}
 
           {step === 2 && (
@@ -352,18 +474,20 @@ function Field({
   value,
   onChange,
   type = 'text',
+  inputMode,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   type?: 'text' | 'tel'
+  inputMode?: 'numeric'
 }) {
   return (
     <div>
       <Label>{label}</Label>
       <Input
         type={type}
-        inputMode={type === 'tel' ? 'tel' : undefined}
+        inputMode={inputMode ?? (type === 'tel' ? 'tel' : undefined)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
