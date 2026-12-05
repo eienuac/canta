@@ -7,6 +7,7 @@ import { getProductBySlug, getRelatedProducts, listApprovedSafe } from '@/servic
 import { ProductGallery } from '@/components/product/product-gallery'
 import { ProductPurchasePanel } from '@/components/product/product-purchase-panel'
 import { ProductCard } from '@/components/product/product-card'
+import { ProductAdminEditor } from '@/components/product/product-admin-editor'
 import { absoluteUrl } from '@/lib/utils'
 
 type Props = { params: Promise<{ slug: string }> }
@@ -102,7 +103,10 @@ export default async function ProductDetailPage({ params }: Props) {
       />
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <ProductGallery images={product.images} name={product.name} />
+        <div className="relative">
+          <ProductGallery images={product.images} name={product.name} />
+          <ProductAdminEditor productId={product.id} />
+        </div>
         <ProductPurchasePanel product={product} />
       </div>
 
