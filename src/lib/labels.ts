@@ -71,3 +71,15 @@ export function reviewReasonLabel(reason: string | null | undefined): string {
   const key = reason.startsWith('STOCK') ? 'STOCK' : reason.split(';').pop()!.trim()
   return REVIEW_REASON_LABELS[key] ?? reason
 }
+
+/** "Renk: Siyah · Beden: M" from an order/cart line's variant snapshot; '' when there is none. */
+export function variantText(snapshot: unknown): string {
+  if (!snapshot || typeof snapshot !== 'object') return ''
+  const { color, size } = snapshot as { color?: unknown; size?: unknown }
+  return [
+    typeof color === 'string' && color ? `Renk: ${color}` : '',
+    typeof size === 'string' && size ? `Beden: ${size}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

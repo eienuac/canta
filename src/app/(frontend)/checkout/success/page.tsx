@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { getOrderById } from '@/services/orders'
 import { formatPrice } from '@/lib/utils'
-import { ORDER_STATUS_LABELS } from '@/lib/labels'
+import { ORDER_STATUS_LABELS, variantText } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { verifyOrderAccess } from '@/lib/order-token'
 import type { Metadata } from 'next'
@@ -65,7 +65,9 @@ export default async function CheckoutSuccessPage({
               {items.map((item) => (
                 <li key={item.id} className="flex justify-between gap-3">
                   <span>
-                    {item.product_name_snapshot} × {item.quantity}
+                    {item.product_name_snapshot}
+                    {variantText(item.variant_snapshot) ? ` (${variantText(item.variant_snapshot)})` : ''} ×{' '}
+                    {item.quantity}
                   </span>
                   <span>
                     {formatPrice(Number(item.unit_price_snapshot) * item.quantity)}

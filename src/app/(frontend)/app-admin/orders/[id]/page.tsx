@@ -3,7 +3,7 @@ import { requireAppAdmin } from '@/lib/admin'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { formatPrice } from '@/lib/utils'
 import { AdminOrderActions } from '@/components/admin/order-actions'
-import { ORDER_STATUS_LABELS } from '@/lib/labels'
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, labelOf, variantText } from '@/lib/labels'
 
 type Row = [label: string, value: unknown]
 
@@ -102,14 +102,17 @@ export default async function AdminOrderDetailPage({
     <div className="container-page py-10">
       <h1 className="font-display text-3xl">{order.order_number}</h1>
       <p className="mt-2 text-sm text-muted">
-        {ORDER_STATUS_LABELS[order.status] || order.status} · {order.payment_status} ·{' '}
+        {ORDER_STATUS_LABELS[order.status] || order.status} · {labelOf(PAYMENT_STATUS_LABELS, order.payment_status)} ·{' '}
         {formatPrice(Number(order.total))}
       </p>
       <ul className="mt-8 space-y-2 text-sm">
         {(items || []).map((item) => (
           <li key={item.id}>
-            {item.product_name_snapshot} × {item.quantity} —{' '}
-            {formatPrice(Number(item.unit_price_snapshot))}
+            {item.product_name_snapshot}
+            {variantText(item.variant_snapshot) && (
+              <span className="text-muted"> ({variantText(item.variant_snapshot)})</span>
+            )}{' '}
+            × {item.quantity} — {formatPrice(Number(item.unit_price_snapshot))}
           </li>
         ))}
       </ul>

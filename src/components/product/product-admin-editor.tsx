@@ -260,6 +260,10 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
     setNewColorName('')
   }
 
+  function setColorHex(index: number, hex: string) {
+    setState((s) => (s ? { ...s, colors: s.colors.map((c, i) => (i === index ? { ...c, hex } : c)) } : s))
+  }
+
   function removeColor(index: number) {
     setState((s) => (s ? { ...s, colors: s.colors.filter((_, i) => i !== index) } : s))
   }
@@ -562,10 +566,23 @@ function EditorPanel({ productId, onClose }: { productId: string; onClose: () =>
                         key={`${c.name}-${i}`}
                         className="flex items-center gap-2 border border-border py-1 pl-2 pr-1 text-sm text-espresso"
                       >
-                        <span
-                          className="h-4 w-4 rounded-full border border-border"
-                          style={{ backgroundColor: c.hex || 'transparent' }}
-                        />
+                        {/* The swatch opens the colour picker; a colour without a code shows "+". */}
+                        <label
+                          className={`relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border ${
+                            c.hex ? 'border-black/15' : 'border-dashed border-muted text-[10px] leading-none text-muted'
+                          }`}
+                          style={c.hex ? { backgroundColor: c.hex } : undefined}
+                          title={c.hex ? 'Rengi değiştir' : 'Renk seç'}
+                        >
+                          {!c.hex && '+'}
+                          <input
+                            type="color"
+                            value={/^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : '#6b4a35'}
+                            onChange={(e) => setColorHex(i, e.target.value)}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                            aria-label={`${c.name} için renk seç`}
+                          />
+                        </label>
                         {c.name}
                         <button
                           type="button"

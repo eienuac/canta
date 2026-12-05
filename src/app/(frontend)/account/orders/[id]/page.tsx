@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { formatPrice } from '@/lib/utils'
-import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, labelOf } from '@/lib/labels'
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, labelOf, variantText } from '@/lib/labels'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/ui/input'
 import { toast } from 'sonner'
@@ -28,6 +28,7 @@ export default function OrderDetailPage() {
       unit_price_snapshot: number
       quantity: number
       product_id: string
+      variant_snapshot?: unknown
     }>
   } | null>(null)
   const [returnOpen, setReturnOpen] = useState(false)
@@ -115,6 +116,9 @@ export default function OrderDetailPage() {
             <div className="flex justify-between gap-4">
               <div>
                 <p className="text-espresso">{item.product_name_snapshot}</p>
+                {variantText(item.variant_snapshot) && (
+                  <p className="text-xs text-espresso">{variantText(item.variant_snapshot)}</p>
+                )}
                 <p className="text-xs text-muted">
                   {item.product_sku_snapshot} × {item.quantity}
                 </p>

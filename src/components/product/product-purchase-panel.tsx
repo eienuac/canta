@@ -1,16 +1,20 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
-import { formatPrice } from '@/lib/utils'
+import { useRouter } from 'next/navigation'
+import { cn, formatPrice } from '@/lib/utils'
 import type { ProductDetailDTO } from '@/types/product'
 import { AddToCartButton } from '@/components/product/add-to-cart-button'
 import { FavoriteButton } from '@/components/product/favorite-button'
-import { Button } from '@/components/ui/button'
 
 export function ProductPurchasePanel({ product }: { product: ProductDetailDTO }) {
+  const router = useRouter()
   const [variantId, setVariantId] = useState(product.variants[0]?.id)
   const [qty, setQty] = useState(1)
+  // Colours listed on the product (not per-colour variants): the customer picks one.
+  const colorChoices = product.variants.some((v) => v.color) ? [] : product.colors
+  const [color, setColor] = useState<string | null>(colorChoices.length === 1 ? colorChoices[0].name : null)
+  const missingChoice = colorChoices.length > 0 && !color ? 'Lütfen bir renk seçin.' : null
 
   const variant = useMemo(
     () => product.variants.find((v) => v.id === variantId) || product.variants[0],
@@ -48,6 +52,38 @@ export function ProductPurchasePanel({ product }: { product: ProductDetailDTO })
 
       {product.shortDescription && (
         <p className="mt-6 text-muted leading-relaxed">{product.shortDescription}</p>
+      )}
+
+      {colorChoices.length > 0 && (
+        <div className="mt-8">
+          <p className="mb-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+            Renk{color ? <span className="ml-2 normal-case tracking-normal text-espresso">{color}</span> : null}
+          </p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Renk">
+            {colorChoices.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                role="radio"
+                aria-checked={color === c.name}
+                onClick={() => setColor(c.name)}
+                className={cn(
+                  'flex items-center gap-2 border px-3 py-2 text-sm transition',
+                  color === c.name ? 'border-espresso bg-espresso text-ivory' : 'border-border hover:border-espresso'
+                )}
+              >
+                {c.hex && (
+                  <span
+                    className="h-4 w-4 rounded-full border border-black/10"
+                    style={{ backgroundColor: c.hex }}
+                    aria-hidden
+                  />
+                )}
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {product.variants.length > 1 && (
@@ -106,15 +142,26 @@ export function ProductPurchasePanel({ product }: { product: ProductDetailDTO })
           productId={product.id}
           sku={variant?.sku || product.sku}
           variantId={variant?.id}
+          color={color}
+          missingChoice={missingChoice}
           quantity={qty}
           disabled={!inStock}
           className="flex-1"
         />
-        <Link href={`/checkout?buyNow=${product.id}&sku=${variant?.sku || product.sku}&qty=${qty}`} className="flex-1">
-          <Button variant="secondary" className="w-full" disabled={!inStock}>
-            Hemen Al
-          </Button>
-        </Link>
+        {/* Adds to the cart, then goes to checkout (checkout pays for the cart). */}
+        <AddToCartButton
+          productId={product.id}
+          sku={variant?.sku || product.sku}
+          variantId={variant?.id}
+          color={color}
+          missingChoice={missingChoice}
+          quantity={qty}
+          disabled={!inStock}
+          variant="secondary"
+          label="Hemen Al"
+          className="flex-1"
+          onAdded={() => router.push('/checkout')}
+        />
       </div>
     </div>
   )

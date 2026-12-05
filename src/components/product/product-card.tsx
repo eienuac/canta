@@ -72,13 +72,24 @@ export function ProductCard({ product }: { product: ProductCardDTO }) {
           </div>
         )}
         <div className="mt-auto pt-3">
-          <AddToCartButton
-            productId={product.id}
-            sku={product.sku}
-            disabled={!product.inStock}
-            size="sm"
-            className="w-full"
-          />
+          {product.colors.length > 1 ? (
+            // A colour must be picked first, which happens on the product page.
+            <Link
+              href={`/products/${product.slug}`}
+              className="inline-flex h-9 w-full items-center justify-center border border-espresso/30 text-sm text-espresso transition hover:border-espresso hover:bg-ivory"
+            >
+              Renk seç
+            </Link>
+          ) : (
+            <AddToCartButton
+              productId={product.id}
+              sku={product.sku}
+              color={product.colors[0]?.name ?? null}
+              disabled={!product.inStock}
+              size="sm"
+              className="w-full"
+            />
+          )}
         </div>
       </div>
     </article>

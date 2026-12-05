@@ -54,6 +54,7 @@ type CartContextValue = CartState & {
     productId: string
     sku: string
     variantId?: string
+    color?: string | null
     quantity: number
   }) => Promise<void>
   updateQuantity: (itemId: string, quantity: number) => Promise<void>
@@ -274,7 +275,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [userId, authLoading, mergeGuestData, refresh])
 
   const addItem = useCallback(
-    async (input: { productId: string; sku: string; variantId?: string; quantity: number }) => {
+    async (input: { productId: string; sku: string; variantId?: string; color?: string | null; quantity: number }) => {
       // Prefer guest token while logged out; keep existing token if present while logged in (pre-merge)
       const guestToken = userId
         ? peekGuestToken() || undefined

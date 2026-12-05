@@ -10,8 +10,42 @@ export const cartItemInputSchema = z.object({
   productId: z.string().min(1),
   sku: z.string().min(1),
   variantId: z.string().optional().nullable(),
+  /** One of the product's colours (required when it lists more than one). */
+  color: z.string().trim().min(1).max(60).optional().nullable(),
   quantity: z.number().int().min(1).max(20),
 })
+
+/**
+ * Validates the customer's colour choice against the product. Returns the colour as stored
+ * on the product (canonical spelling), or null when colour does not apply: the product lists
+ * no colours, or the chosen variant already carries its own colour.
+ */
+export function resolveCartColor(
+  product: Pick<Product, 'colors' | 'variants'>,
+  sku: string,
+  requested: string | null | undefined
+): string | null {
+  const variant = product.variants?.find((v) => v.sku === sku)
+  if (variant?.color) return null
+  const names = (product.colors ?? []).map((c) => c.name).filter(Boolean)
+  if (names.length === 0) return null
+  const wanted = requested?.trim()
+  if (!wanted) {
+    if (names.length === 1) return names[0]
+    throw new PublicError('Lütfen bir renk seçin.')
+  }
+  const match = names.find((n) => n.toLocaleLowerCase('tr') === wanted.toLocaleLowerCase('tr'))
+  if (!match) throw new PublicError('Seçilen renk bu ürün için mevcut değil.')
+  return match
+}
+
+/** `color` filter for a cart-line lookup (NULL needs `is`, not `eq`). */
+function sameColor<Q extends { eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q }>(
+  query: Q,
+  color: string | null
+): Q {
+  return color ? query.eq('color', color) : query.is('color', null)
+}
 
 export type CartLine = {
   id: string
@@ -206,12 +240,10 @@ export async function mergeGuestCartIntoUser(guestToken: string, userId: string)
   if (itemsError) throw itemsError
 
   for (const item of guestItems ?? []) {
-    const { data: existing } = await supabase
-      .from('cart_items')
-      .select('*')
-      .eq('cart_id', userCart.id)
-      .eq('sku', item.sku)
-      .maybeSingle()
+    const { data: existing } = await sameColor(
+      supabase.from('cart_items').select('*').eq('cart_id', userCart.id).eq('sku', item.sku),
+      item.color ?? null
+    ).maybeSingle()
 
     if (existing) {
       const { error } = await supabase
@@ -228,6 +260,7 @@ export async function mergeGuestCartIntoUser(guestToken: string, userId: string)
         product_id: item.product_id,
         variant_id: item.variant_id,
         sku: item.sku,
+        color: item.color ?? null,
         quantity: item.quantity,
       })
       if (error) throw error
@@ -262,6 +295,8 @@ export async function addToCart(
     throw new PublicError('SKU bu ürüne ait değil')
   }
 
+  const color = resolveCartColor(product, input.sku, input.color)
+
   await syncProductInventory(product).catch(() => null)
 
   const available = await getAvailableStock(input.sku)
@@ -274,16 +309,22 @@ export async function addToCart(
   }
 
   const supabase = getSupabaseAdmin()
-  const { data: existing, error: findError } = await supabase
-    .from('cart_items')
-    .select('*')
-    .eq('cart_id', cartId)
-    .eq('sku', input.sku)
-    .maybeSingle()
+  const { data: existing, error: findError } = await sameColor(
+    supabase.from('cart_items').select('*').eq('cart_id', cartId).eq('sku', input.sku),
+    color
+  ).maybeSingle()
   if (findError) throw findError
 
+  // Stock is per SKU, so other colours of the same SKU already in the cart count too.
+  const { data: sameSku, error: skuError } = await supabase
+    .from('cart_items')
+    .select('quantity')
+    .eq('cart_id', cartId)
+    .eq('sku', input.sku)
+  if (skuError) throw skuError
+  const inCart = (sameSku ?? []).reduce((sum, row) => sum + row.quantity, 0)
   const nextQty = (existing?.quantity ?? 0) + input.quantity
-  if (nextQty > available) {
+  if (inCart + input.quantity > available) {
     throw new PublicError(`Yeterli stok yok (kalan: ${available})`)
   }
 
@@ -305,6 +346,7 @@ export async function addToCart(
       product_id: input.productId,
       variant_id: input.variantId ?? null,
       sku: input.sku,
+      color,
       quantity: input.quantity,
     })
     .select('*')
@@ -340,9 +382,18 @@ export async function updateCartItemQuantity(itemId: string, quantity: number) {
   }
 
   const available = await getAvailableStock(item.sku)
-  if (quantity > available) {
+  // Other colours of the same SKU in this cart share the same stock.
+  const { data: siblings } = await supabase
+    .from('cart_items')
+    .select('quantity')
+    .eq('cart_id', item.cart_id)
+    .eq('sku', item.sku)
+    .neq('id', itemId)
+  const otherQty = (siblings ?? []).reduce((sum, row) => sum + row.quantity, 0)
+  if (quantity + otherQty > available) {
+    const left = Math.max(0, available - otherQty)
     throw new PublicError(
-      available <= 0 ? 'Bu ürün stokta yok' : `Yeterli stok yok (kalan: ${available})`
+      left <= 0 ? 'Bu ürün stokta yok' : `Yeterli stok yok (kalan: ${left})`
     )
   }
 
@@ -376,6 +427,9 @@ export async function getCartWithProducts(cartId: string) {
 
   const payload = await getPayloadClient()
   const enriched: CartLine[] = []
+  // Colours of one SKU are separate lines sharing the same stock.
+  const qtyBySku = new Map<string, number>()
+  for (const item of items ?? []) qtyBySku.set(item.sku, (qtyBySku.get(item.sku) ?? 0) + item.quantity)
 
   for (const item of items ?? []) {
     const product = (await payload
@@ -393,7 +447,7 @@ export async function getCartWithProducts(cartId: string) {
     // Live stock: sync CMS stock into inventory, then compute available
     await syncProductInventory(product).catch(() => null)
     const available = await getAvailableStock(item.sku)
-    const status = stockStatusFor(available, item.quantity)
+    const status = stockStatusFor(available, qtyBySku.get(item.sku) ?? item.quantity)
 
     const variant = product.variants?.find((v) => v.sku === item.sku)
     const unitPrice = variant?.price ?? product.price
@@ -415,9 +469,11 @@ export async function getCartWithProducts(cartId: string) {
       unitPrice,
       compareAtPrice: product.compareAtPrice ?? null,
       imageUrl,
+      // The picked colour (012) is kept with the variant info, so it reaches
+      // order_items.variant_snapshot at checkout.
       variant: variant
-        ? { color: variant.color, size: variant.size, sku: variant.sku }
-        : { sku: item.sku },
+        ? { color: variant.color ?? item.color ?? null, size: variant.size, sku: variant.sku }
+        : { sku: item.sku, ...(item.color ? { color: item.color } : {}) },
       available,
       inStock: status === 'ok',
       stockStatus: status,
