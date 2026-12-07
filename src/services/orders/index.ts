@@ -10,6 +10,7 @@ import { releaseStock, reserveStock } from '@/services/inventory/sync'
 import { calculateShipping } from '@/services/shipping'
 import { getPaymentProvider } from '@/services/payment'
 import { absoluteUrl } from '@/lib/utils'
+import { revalidateCatalog } from '@/lib/catalog-cache'
 import { isValidName, isValidPhone, isValidTaxNumber, isValidTckn } from '@/lib/validation'
 
 export const checkoutAddressSchema = z.object({
@@ -685,6 +686,8 @@ export async function finalizePaidOrder(params: {
     p_summary: (params.raw as import('@/types/database').Json) ?? {},
   })
   if (error) throw new Error(`finalize_paid_order failed: ${error.message}`)
+  // The function lowers CMS stock in SQL (no Payload hook runs): refresh cached products.
+  revalidateCatalog()
 
   const outcome = (data ?? {}) as { result?: FinalizeResult['result']; reason?: string }
   const result = outcome.result ?? 'paid'
@@ -728,6 +731,7 @@ export async function approvePaymentReview(orderId: string, adminId: string, not
     p_note: note?.trim() || null,
   })
   if (error) throw adminError(error, 'Sipariş onaylanamadı.')
+  revalidateCatalog()
 }
 
 /**

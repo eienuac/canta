@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { revalidateCatalogHook } from '@/lib/catalog-cache'
 import { staffWrite } from './access'
 
 function altFromFilename(filename: unknown) {
@@ -16,6 +17,10 @@ export const Media: CollectionConfig = {
   access: {
     read: () => true,
     ...staffWrite,
+  },
+  hooks: {
+    afterChange: [revalidateCatalogHook],
+    afterDelete: [revalidateCatalogHook],
   },
   admin: {
     group: 'İçerik',

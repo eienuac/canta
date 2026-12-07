@@ -1,4 +1,5 @@
 import type { GlobalConfig } from 'payload'
+import { revalidateCatalogHook } from '@/lib/catalog-cache'
 import { staffOnly } from '@/collections/access'
 
 export const Homepage: GlobalConfig = {
@@ -10,6 +11,9 @@ export const Homepage: GlobalConfig = {
   access: {
     read: () => true,
     update: staffOnly,
+  },
+  hooks: {
+    afterChange: [revalidateCatalogHook],
   },
   fields: [
     {

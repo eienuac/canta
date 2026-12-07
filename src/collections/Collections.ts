@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { slugField } from '@/fields/auto'
+import { revalidateCatalogHook } from '@/lib/catalog-cache'
 import { staffWrite } from './access'
 
 export const Collections: CollectionConfig = {
@@ -15,6 +16,10 @@ export const Collections: CollectionConfig = {
   access: {
     read: () => true,
     ...staffWrite,
+  },
+  hooks: {
+    afterChange: [revalidateCatalogHook],
+    afterDelete: [revalidateCatalogHook],
   },
   fields: [
     {

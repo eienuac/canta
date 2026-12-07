@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { syncProductInventory } from '@/services/inventory/sync'
 import { productSkuField, slugField, variantSkuField } from '@/fields/auto'
+import { revalidateCatalogHook } from '@/lib/catalog-cache'
 import { publishedOrStaff, staffOnlyField, staffWrite } from './access'
 
 export const Products: CollectionConfig = {
@@ -40,7 +41,9 @@ export const Products: CollectionConfig = {
         }
         return doc
       },
+      revalidateCatalogHook,
     ],
+    afterDelete: [revalidateCatalogHook],
   },
   fields: [
     slugField('name'),
