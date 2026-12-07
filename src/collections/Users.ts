@@ -7,7 +7,12 @@ export const Users: CollectionConfig = {
     singular: 'Yönetici',
     plural: 'Yöneticiler',
   },
-  auth: true,
+  // Lockout stays well above the per-IP sign-in limit in app/(payload)/api/[...slug]/route.ts,
+  // so guessing from one place is throttled before it can lock the real admin out.
+  auth: {
+    maxLoginAttempts: 25,
+    lockTime: 10 * 60 * 1000,
+  },
   admin: {
     useAsTitle: 'email',
     group: 'Sistem',

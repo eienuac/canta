@@ -15,12 +15,12 @@
     "generate:importmap": "tsx scripts/generate-importmap.mts"
   },
   "dependencies": {
-    "@payloadcms/db-postgres": "3.90.2",
-    "@payloadcms/next": "3.90.2",
-    "@payloadcms/richtext-lexical": "3.90.2",
-    "@payloadcms/storage-s3": "3.90.2",
-    "@payloadcms/translations": "3.90.2",
-    "@payloadcms/ui": "3.90.2",
+    "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/storage-s3": "3.94.2",
+    "@payloadcms/translations": "3.94.2",
+    "@payloadcms/ui": "3.94.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
     "class-variance-authority": "^0.7.1",
@@ -32,9 +32,9 @@
     "lucide-react": "^1.46.0",
     "nanoid": "^6.0.1",
     "next": "16.4.6",
-    "payload": "3.90.2",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "payload": "3.94.2",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "sharp": "^0.35.4",
     "slugify": "^1.6.9",
     "sonner": "^2.0.8",
@@ -59,6 +59,7 @@
   },
   "overrides": {
     "file-type": "21.3.2",
-    "undici": "7.29.1"
+    "undici": "7.30.5",
+    "dompurify": "3.5.1"
   }
 }

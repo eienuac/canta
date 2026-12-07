@@ -7,7 +7,7 @@ import { rateLimit, clientIp } from '@/lib/rate-limit'
 
 export async function GET(request: Request) {
   const productId = new URL(request.url).searchParams.get('productId')
-  if (!productId) {
+  if (!productId || productId.length > 64) {
     return NextResponse.json({ error: 'productId gerekli' }, { status: 400 })
   }
   const reviews = await listApprovedReviews(productId)

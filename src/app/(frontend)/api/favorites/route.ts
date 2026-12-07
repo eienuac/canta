@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { listFavorites, toggleFavorite, ensureUserProfile } from '@/services/favorites'
 import { getErrorMessage, publicErrorMessage } from '@/lib/errors'
+import { rateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 
 export async function GET(request: Request) {
@@ -40,13 +41,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = z.object({ productId: z.string().min(1) }).parse(await request.json())
+    const body = z.object({ productId: z.string().min(1).max(64) }).parse(await request.json())
     const supabase = await createClient()
     const {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized — oturum bulunamadı' }, { status: 401 })
+    }
+    if (!(await rateLimit(`favorites:${user.id}`, 60, 60_000))) {
+      return NextResponse.json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' }, { status: 429 })
     }
 
     // Ensure profile row exists (FK target for favorites.user_id)

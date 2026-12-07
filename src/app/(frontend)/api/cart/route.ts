@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import {
   addToCart,
+  findGuestCart,
   getCartWithProducts,
   getOrCreateGuestCart,
   getOrCreateUserCart,
@@ -13,7 +14,7 @@ import {
   assertCartItemAccess,
 } from '@/services/cart'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
-import { getErrorMessage, publicErrorMessage } from '@/lib/errors'
+import { getErrorMessage, PublicError, publicErrorMessage } from '@/lib/errors'
 import { z } from 'zod'
 import type { User } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
@@ -41,6 +42,12 @@ async function resolveUser(request: Request): Promise<User | null> {
   return user
 }
 
+/** Guest cart tokens are nanoid(24) strings generated in the browser (use-cart). */
+const GUEST_TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/
+
+/** New guest carts per visitor IP per 10 minutes; each unknown token would add a cart row. */
+const GUEST_CART_CREATE_LIMIT = 30
+
 async function resolveCart(request: Request, guestToken?: string | null) {
   const user = await resolveUser(request)
   if (user) {
@@ -54,6 +61,13 @@ async function resolveCart(request: Request, guestToken?: string | null) {
     return getOrCreateUserCart(user.id)
   }
   if (!guestToken) throw new Error('guestToken gerekli')
+  if (!GUEST_TOKEN_RE.test(guestToken)) throw new PublicError('Geçersiz sepet')
+
+  const existing = await findGuestCart(guestToken)
+  if (existing) return existing
+  if (!(await rateLimit(`cart-create:${await clientIp()}`, GUEST_CART_CREATE_LIMIT, 10 * 60_000))) {
+    throw new PublicError('Çok fazla istek. Lütfen biraz bekleyin.')
+  }
   return getOrCreateGuestCart(guestToken)
 }
 

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     const body = z
       .object({
         guestToken: z.string().min(8).optional(),
-        favoriteIds: z.array(z.string()).optional(),
+        favoriteIds: z.array(z.string().min(1).max(64)).max(200).optional(),
       })
       .parse(await request.json())
 

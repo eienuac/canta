@@ -54,11 +54,14 @@ export async function createReview(input: z.infer<typeof reviewSchema>) {
   return review
 }
 
+/** Public fields only: who wrote a review and for which order stays private. */
+const PUBLIC_REVIEW_FIELDS = 'id, product_id, rating, title, comment, verified_purchase, created_at'
+
 export async function listApprovedReviews(productId: string) {
   const supabase = getSupabaseAdmin()
   const { data, error } = await supabase
     .from('reviews')
-    .select('*')
+    .select(PUBLIC_REVIEW_FIELDS)
     .eq('product_id', productId)
     .eq('is_approved', true)
     .order('created_at', { ascending: false })
