@@ -1,4 +1,5 @@
 # Seçkin Çanta
+dericanta.store
 
 Premium deri çanta ve cüzdan e-ticaret platformu.
 
